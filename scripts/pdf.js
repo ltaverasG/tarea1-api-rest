@@ -23,19 +23,21 @@ if (!ejecutable) throw new Error('No se encontró Chrome ni Edge; indique la rut
 const markdown = readFileSync(join(DOCS, 'DOCUMENTACION.md'), 'utf8')
   // El índice con enlaces internos no aplica en papel: se reemplaza por la portada.
   .replace(/## Contenido[\s\S]*?---\n/, '');
-const [titulo, ...resto] = markdown.split('\n');
-const cuerpo = marked.parse(resto.join('\n'));
+const cuerpo = marked.parse(markdown.split('\n').slice(1).join('\n'));
 
 const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <base href="${pathToFileURL(DOCS).href}/">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap">
 <style>
   @page { size: A4; margin: 18mm 16mm 18mm; }
   body { font: 10.5pt/1.5 system-ui, "Segoe UI", sans-serif; color: #1b2236; }
-  .portada { height: 245mm; display: flex; flex-direction: column; justify-content: center; page-break-after: always; }
-  .portada .marca { color: #4f5bd5; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 11pt; }
-  .portada h1 { font-size: 30pt; line-height: 1.15; margin: 10px 0 18px; border: 0; }
-  .portada p { font-size: 13pt; color: #5f6b85; margin: 4px 0; }
-  .portada img { margin-top: 28px; border: 1px solid #e2e7f0; border-radius: 8px; }
+  .portada { height: 250mm; display: flex; flex-direction: column; align-items: center; text-align: center; page-break-after: always; font-family: Montserrat, system-ui, sans-serif; color: #1b2236; }
+  .portada img.logo { width: 92mm; border: 0; border-radius: 0; margin: 14mm auto 16mm; }
+  .portada .etiqueta { font-weight: 700; font-size: 12.5pt; margin: 0 0 6px; }
+  .portada .tema { font-size: 17pt; color: #174a6b; margin: 6px 0 2px; }
+  .portada .subtema { font-size: 11pt; color: #5f6b85; margin: 0 0 14mm; }
+  .portada .dato { font-size: 11.5pt; margin: 0 0 16mm; }
+  .portada b { font-weight: 700; }
   h1 { font-size: 20pt; }
   h2 { font-size: 16pt; border-bottom: 2px solid #4f5bd5; padding-bottom: 4px; margin-top: 26px; page-break-after: avoid; }
   h2:not(:first-of-type) { page-break-before: always; }
@@ -53,11 +55,14 @@ const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
   a { color: #4f5bd5; text-decoration: none; }
 </style></head><body>
 <section class="portada">
-  <div class="marca">Universidad APEC (UNAPEC)</div>
-  <h1>${titulo.replace(/^#\s*/, '')}</h1>
-  <p><strong>Mercadito RD</strong> — integración de un Inventario y una Tienda en línea mediante una API REST</p>
-  <p>Luis Taveras</p>
-  <img src="img/01-arquitectura.png" alt="Arquitectura">
+  <img class="logo" src="img/logo-unapec.png" alt="UNAPEC">
+  <p class="etiqueta">TAREA #1</p>
+  <p class="tema">Implementación de una API REST</p>
+  <p class="subtema">Mercadito RD: integración de un Inventario y una Tienda en línea</p>
+  <p class="etiqueta">Presentado por:</p>
+  <p class="dato">Luis Eduardo Taveras Gonzalez <b>|</b> ID: A00116688</p>
+  <p class="etiqueta">Asignatura:</p>
+  <p class="dato">ISO-810</p>
 </section>
 ${cuerpo.replace(/^[\s\S]*?(?=<h2)/, '')}
 </body></html>`;
@@ -67,7 +72,7 @@ const pagina = await navegador.newPage();
 const temporal = join(DOCS, '.pdf-temporal.html');
 writeFileSync(temporal, html);
 try {
-  await pagina.goto(pathToFileURL(temporal).href, { waitUntil: 'load' });
+  await pagina.goto(pathToFileURL(temporal).href, { waitUntil: 'networkidle0' });
   await pagina.pdf({
     path: SALIDA,
     format: 'A4',
@@ -75,7 +80,7 @@ try {
     displayHeaderFooter: true,
     headerTemplate: '<span></span>',
     footerTemplate:
-      '<div style="font-size:8px;color:#8c96b3;width:100%;padding:0 16mm;display:flex;justify-content:space-between"><span>Tarea #1 — Implementación de una API · Luis Taveras</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
+      '<div style="font-size:8px;color:#8c96b3;width:100%;padding:0 16mm;display:flex;justify-content:space-between"><span>Tarea #1 — Implementación de una API · ISO-810 · Luis E. Taveras Gonzalez (A00116688)</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
   });
   console.log(`PDF generado: ${SALIDA}`);
 } finally {

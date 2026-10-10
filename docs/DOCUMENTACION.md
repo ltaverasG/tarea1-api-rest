@@ -1,7 +1,8 @@
 # Tarea #1 — Implementación de una API REST
 
-**Proyecto:** Mercadito RD — integración de un *Inventario* (back-office) y una *Tienda en línea* mediante una API REST
-**Autor:** Luis Taveras · Universidad APEC (UNAPEC)
+**Proyecto:** Mercadito RD — integración de un *Inventario* (back-office) y una *Tienda en línea* mediante una API REST  
+**Autor:** Luis Eduardo Taveras Gonzalez · ID: A00116688  
+**Asignatura:** ISO-810 · Universidad APEC (UNAPEC)
 
 Este documento recorre los nueve pasos de la guía de la tarea, desde la preparación hasta las pruebas de integración. Todas las capturas se tomaron del sistema funcionando; las genera el script `npm run capturas`, que recorre el flujo real con un navegador automatizado.
 

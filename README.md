@@ -1,6 +1,8 @@
 # Mercadito RD — API REST que integra dos aplicaciones
 
-Tarea #1 *Implementación de una API* — Luis Taveras · Universidad APEC (UNAPEC)
+Tarea #1 *Implementación de una API* — ISO-810 · Universidad APEC (UNAPEC)
+
+**Presentado por:** Luis Eduardo Taveras Gonzalez · ID: A00116688
 
 Una API REST conecta dos aplicaciones independientes de un colmado dominicano:
 
