@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Modelo de dominio</title>
+<style>
+  body { margin: 0; font-family: system-ui, "Segoe UI", sans-serif; background: #fff; color: #1b2236; }
+  .lienzo { width: 1200px; height: 700px; position: relative; }
+  h1 { position: absolute; left: 40px; top: 24px; margin: 0; font-size: 24px; }
+  h1 small { display: block; font-size: 14px; font-weight: 400; color: #5f6b85; margin-top: 4px; }
+  .ent { position: absolute; width: 270px; border: 2px solid #1b2236; border-radius: 12px; overflow: hidden; font-size: 13.5px; background: #fff; }
+  .ent h2 { margin: 0; padding: 10px 14px; background: #1b2236; color: #fff; font-size: 16px; }
+  .ent div { padding: 5px 14px; border-top: 1px solid #e2e7f0; display: flex; justify-content: space-between; }
+  .ent div span:last-child { color: #5f6b85; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .pk { font-weight: 700; }
+  .fk { color: #4f5bd5; font-weight: 600; }
+  svg { position: absolute; inset: 0; }
+  .t { font-size: 13px; fill: #5f6b85; }
+  .card { font-size: 15px; font-weight: 700; fill: #1b2236; }
+  .estado { position: absolute; padding: 8px 14px; border-radius: 99px; font-weight: 700; font-size: 14px; }
+  .h3 { position: absolute; left: 40px; top: 470px; font-size: 18px; font-weight: 700; margin: 0; }
+</style>
+</head>
+<body>
+<div class="lienzo">
+  <h1>Modelo de dominio<small>Entidades que la API expone y cómo se relacionan</small></h1>
+
+  <svg viewBox="0 0 1200 700">
+    <defs>
+      <marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#5f6b85"/>
+      </marker>
+    </defs>
+    <line x1="310" y1="230" x2="465" y2="230" stroke="#1b2236" stroke-width="2"/>
+    <text class="card" x="318" y="222">1</text><text class="card" x="448" y="222">N</text>
+    <text class="t" x="388" y="250" text-anchor="middle">aparece en</text>
+    <line x1="735" y1="230" x2="890" y2="230" stroke="#1b2236" stroke-width="2"/>
+    <text class="card" x="743" y="222">N</text><text class="card" x="874" y="222">1</text>
+    <text class="t" x="812" y="250" text-anchor="middle">pertenece a</text>
+
+    <!-- ciclo de vida -->
+    <line x1="170" y1="540" x2="238" y2="540" stroke="#5f6b85" stroke-width="2" marker-end="url(#f)"/>
+    <line x1="382" y1="540" x2="450" y2="540" stroke="#5f6b85" stroke-width="2" marker-end="url(#f)"/>
+    <line x1="568" y1="540" x2="636" y2="540" stroke="#5f6b85" stroke-width="2" marker-end="url(#f)"/>
+    <path d="M110,560 C110,640 300,650 440,628" fill="none" stroke="#d64545" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#f)"/>
+    <path d="M310,560 C310,600 360,615 440,618" fill="none" stroke="#d64545" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#f)"/>
+    <text class="t" x="204" y="530" text-anchor="middle">Inventario</text>
+    <text class="t" x="416" y="530" text-anchor="middle">Inventario</text>
+    <text class="t" x="602" y="530" text-anchor="middle">Inventario</text>
+    <text class="t" x="590" y="626">cancelar → devuelve el stock</text>
+    <text class="t" x="590" y="644">(cliente: solo si está pendiente)</text>
+  </svg>
+
+  <div class="ent" style="left:40px; top:110px">
+    <h2>Producto</h2>
+    <div><span class="pk">id</span><span>integer PK</span></div>
+    <div><span>sku</span><span>string único</span></div>
+    <div><span>nombre</span><span>string</span></div>
+    <div><span>descripcion</span><span>string</span></div>
+    <div><span>categoria</span><span>string</span></div>
+    <div><span>precio</span><span>number ≥ 0</span></div>
+    <div><span>stock</span><span>integer ≥ 0</span></div>
+    <div><span>activo</span><span>boolean</span></div>
+  </div>
+
+  <div class="ent" style="left:465px; top:150px">
+    <h2>PedidoItem (línea)</h2>
+    <div><span class="pk">id</span><span>integer PK</span></div>
+    <div><span class="fk">pedidoId</span><span>FK → Pedido</span></div>
+    <div><span class="fk">productoId</span><span>FK → Producto</span></div>
+    <div><span>cantidad</span><span>1 – 99</span></div>
+    <div><span>precioUnitario</span><span>precio congelado</span></div>
+  </div>
+
+  <div class="ent" style="left:890px; top:110px">
+    <h2>Pedido</h2>
+    <div><span class="pk">id</span><span>integer PK</span></div>
+    <div><span>cliente.nombre</span><span>string</span></div>
+    <div><span>cliente.telefono</span><span>809/829/849</span></div>
+    <div><span>direccion</span><span>string</span></div>
+    <div><span>estado</span><span>enum</span></div>
+    <div><span>total</span><span>calculado</span></div>
+    <div><span>items</span><span>PedidoItem[]</span></div>
+  </div>
+
+  <p class="h3">Ciclo de vida del pedido</p>
+  <span class="estado" style="left:40px; top:522px; background:#fff3db; color:#a86d00">pendiente</span>
+  <span class="estado" style="left:244px; top:522px; background:#e5e8ff; color:#4f5bd5">preparando</span>
+  <span class="estado" style="left:456px; top:522px; background:#dff1fb; color:#1677a8">enviado</span>
+  <span class="estado" style="left:642px; top:522px; background:#e3f6ec; color:#1f9d63">entregado</span>
+  <span class="estado" style="left:446px; top:606px; background:#fde7e7; color:#d64545">cancelado</span>
+</div>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mercadito RD · Tienda en línea</title>
+  <link rel="stylesheet" href="estilos.css">
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="cabecera">
+    <div class="marca">
+      <span class="logo">🛒</span>
+      <div><strong>Mercadito RD</strong><small>Tu colmado en línea</small></div>
+    </div>
+    <input id="buscar" type="search" placeholder="¿Qué estás buscando?">
+    <button id="btn-carrito" class="btn-carrito">Carrito <span id="cuenta-carrito">0</span></button>
+  </header>
+
+  <div class="contenedor">
+    <main>
+      <div id="categorias" class="chips"></div>
+      <div id="catalogo" class="catalogo"></div>
+
+      <section class="mis-pedidos">
+        <h2>Mis pedidos</h2>
+        <div id="mis-pedidos"></div>
+      </section>
+    </main>
+
+    <aside id="carrito" class="carrito">
+      <h2>Tu carrito</h2>
+      <div id="lineas-carrito"></div>
+      <div class="total-carrito"><span>Total</span><strong id="total-carrito">RD$ 0.00</strong></div>
+      <form id="form-pedido" novalidate>
+        <label>Nombre<input name="nombre" autocomplete="name" placeholder="Ana Pérez"></label>
+        <label>Teléfono<input name="telefono" autocomplete="tel" placeholder="809-555-1234"></label>
+        <label>Dirección de entrega<input name="direccion" autocomplete="street-address" placeholder="Calle El Sol 25, Santiago"></label>
+        <div id="error-pedido" class="error" hidden></div>
+        <button id="btn-pedir" class="btn-pedir" type="submit">Confirmar pedido</button>
+      </form>
+    </aside>
+  </div>
+
+  <footer class="pie">
+    <span id="punto-conexion" class="punto"></span>
+    <span id="texto-conexion">Conectando con la API…</span>
+    <span class="sep">·</span>
+    App: <code>tienda</code>
+  </footer>
+
+  <div id="avisos" class="avisos"></div>
+</body>
+</html>

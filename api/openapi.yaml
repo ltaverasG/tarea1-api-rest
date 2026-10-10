@@ -1,0 +1,474 @@
+openapi: 3.0.3
+info:
+  title: Mercadito RD · API REST
+  version: 1.0.0
+  description: |
+    API que integra dos aplicaciones de **Mercadito RD**:
+
+    - **Inventario** (back-office): administra el catálogo y el stock, y gestiona los pedidos.
+    - **Tienda** (en línea): muestra el catálogo con stock en tiempo real y envía los pedidos de los clientes.
+
+    **Autenticación:** cada aplicación envía su propia clave en la cabecera `X-API-Key`.
+    Los permisos dependen de la aplicación:
+
+    | Permiso | Inventario | Tienda |
+    |---|:-:|:-:|
+    | `productos:leer` | ✔ | ✔ |
+    | `productos:escribir` | ✔ | |
+    | `pedidos:leer` | ✔ | ✔ |
+    | `pedidos:crear` | | ✔ |
+    | `pedidos:gestionar` | ✔ | |
+    | `pedidos:cancelar` | | ✔ |
+
+    Claves de desarrollo: `dev-inventario-7f3a9c` (Inventario) y `dev-tienda-2b8e41` (Tienda).
+
+    **Convenciones:** recursos en plural y en español, campos JSON en camelCase,
+    respuestas exitosas dentro de `datos`, errores con el formato `{ "error": { codigo, mensaje, detalles } }`.
+  contact:
+    name: Luis Taveras
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Desarrollo local
+tags:
+  - name: Salud
+  - name: Productos
+    description: Catálogo e inventario
+  - name: Categorías
+  - name: Pedidos
+    description: Pedidos creados por la Tienda y gestionados por el Inventario
+security:
+  - ApiKey: []
+
+paths:
+  /salud:
+    get:
+      tags: [Salud]
+      summary: Estado del servicio
+      security: []
+      responses:
+        '200':
+          description: La API está en línea
+          content:
+            application/json:
+              example: { datos: { estado: ok, version: 1.0.0, hora: '2026-10-09T14:00:00.000Z' } }
+
+  /productos:
+    get:
+      tags: [Productos]
+      summary: Listar productos
+      description: Por defecto solo devuelve productos activos. Permiso `productos:leer`.
+      parameters:
+        - { name: buscar, in: query, schema: { type: string }, description: Busca en nombre, SKU y descripción }
+        - { name: categoria, in: query, schema: { type: string } }
+        - { name: disponibles, in: query, schema: { type: string, enum: ['true', 'false'] }, description: Solo productos con stock }
+        - { name: incluirInactivos, in: query, schema: { type: string, enum: ['true', 'false'] } }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Limite'
+      responses:
+        '200':
+          description: Página de productos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos: { type: array, items: { $ref: '#/components/schemas/Producto' } }
+                  paginacion: { $ref: '#/components/schemas/Paginacion' }
+        '400': { $ref: '#/components/responses/Validacion' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+    post:
+      tags: [Productos]
+      summary: Crear un producto
+      description: Permiso `productos:escribir` (solo Inventario).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductoEntrada' }
+            example: { sku: DES-SAL-1, nombre: Sal refinada 1 lb, categoria: Despensa, precio: 25, stock: 40 }
+      responses:
+        '201':
+          description: Producto creado. La cabecera `Location` apunta al nuevo recurso.
+          headers:
+            Location: { schema: { type: string }, example: /api/v1/productos/13 }
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { $ref: '#/components/schemas/Producto' } } }
+        '400': { $ref: '#/components/responses/Validacion' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    delete:
+      tags: [Productos]
+      summary: Eliminar varios productos
+      description: |
+        Elimina por lotes. Devuelve el resultado por id: los que tienen pedidos no se eliminan.
+        Permiso `productos:escribir`.
+      parameters:
+        - { name: ids, in: query, required: true, schema: { type: string }, example: '3,7,9' }
+      responses:
+        '200':
+          description: Resultado por id
+          content:
+            application/json:
+              example: { datos: { eliminados: [9], noEncontrados: [99], conPedidos: [3] } }
+        '400': { $ref: '#/components/responses/Validacion' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+
+  /productos/lote:
+    post:
+      tags: [Productos]
+      summary: Crear varios productos (todo o nada)
+      description: Si un producto del lote es inválido, no se guarda ninguno. Máximo 50. Permiso `productos:escribir`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productos]
+              properties:
+                productos: { type: array, items: { $ref: '#/components/schemas/ProductoEntrada' }, minItems: 1, maxItems: 50 }
+      responses:
+        '201':
+          description: Productos creados
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos: { type: array, items: { $ref: '#/components/schemas/Producto' } }
+                  total: { type: integer }
+        '400': { $ref: '#/components/responses/Validacion' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+
+  /productos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Productos]
+      summary: Obtener un producto
+      responses:
+        '200':
+          description: El producto
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { $ref: '#/components/schemas/Producto' } } }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+    put:
+      tags: [Productos]
+      summary: Reemplazar un producto
+      description: Envía el producto completo. Permiso `productos:escribir`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductoEntrada' }
+      responses:
+        '200': { description: Producto actualizado }
+        '400': { $ref: '#/components/responses/Validacion' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+    patch:
+      tags: [Productos]
+      summary: Actualizar campos de un producto
+      description: Solo los campos enviados (ej. ajustar stock o desactivar). Permiso `productos:escribir`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductoParcial' }
+            example: { stock: 35 }
+      responses:
+        '200': { description: Producto actualizado }
+        '400': { $ref: '#/components/responses/Validacion' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+    delete:
+      tags: [Productos]
+      summary: Eliminar un producto
+      description: No se puede eliminar si aparece en pedidos (409); en ese caso, desactívelo. Permiso `productos:escribir`.
+      responses:
+        '204': { description: Eliminado }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /categorias:
+    get:
+      tags: [Categorías]
+      summary: Listar categorías con productos activos
+      responses:
+        '200':
+          description: Categorías
+          content:
+            application/json:
+              example: { datos: [{ nombre: Bebidas, productos: 1 }, { nombre: Granos, productos: 3 }] }
+
+  /pedidos:
+    get:
+      tags: [Pedidos]
+      summary: Listar pedidos
+      description: Del más reciente al más antiguo. Permiso `pedidos:leer`.
+      parameters:
+        - { name: estado, in: query, schema: { $ref: '#/components/schemas/Estado' } }
+        - { name: telefono, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Limite'
+      responses:
+        '200':
+          description: Página de pedidos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos: { type: array, items: { $ref: '#/components/schemas/Pedido' } }
+                  paginacion: { $ref: '#/components/schemas/Paginacion' }
+    post:
+      tags: [Pedidos]
+      summary: Crear un pedido
+      description: |
+        La Tienda envía el pedido; en la misma transacción se valida y descuenta el stock del Inventario.
+        Si una línea no tiene stock, no se crea nada (409 `STOCK_INSUFICIENTE`). Permiso `pedidos:crear`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PedidoEntrada' }
+            example:
+              cliente: { nombre: Ana Pérez, telefono: 809-555-1234 }
+              direccion: Calle El Sol 25, Santiago
+              items: [{ productoId: 1, cantidad: 2 }, { productoId: 4, cantidad: 1 }]
+      responses:
+        '201':
+          description: Pedido creado
+          headers:
+            Location: { schema: { type: string }, example: /api/v1/pedidos/1 }
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { $ref: '#/components/schemas/Pedido' } } }
+        '400': { $ref: '#/components/responses/Validacion' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '409':
+          description: Stock insuficiente
+          content:
+            application/json:
+              example:
+                error:
+                  codigo: STOCK_INSUFICIENTE
+                  mensaje: No hay stock suficiente para algunos productos
+                  detalles: [{ productoId: 3, nombre: Habichuelas negras 1 lb, solicitado: 10, disponible: 4 }]
+        '422':
+          description: Producto inexistente o inactivo
+          content:
+            application/json:
+              example:
+                error:
+                  codigo: PRODUCTO_NO_DISPONIBLE
+                  mensaje: Hay productos que no se pueden vender
+                  detalles: [{ productoId: 999, mensaje: Producto inexistente o inactivo }]
+
+  /pedidos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Pedidos]
+      summary: Obtener un pedido
+      responses:
+        '200':
+          description: El pedido
+          content:
+            application/json:
+              schema: { type: object, properties: { datos: { $ref: '#/components/schemas/Pedido' } } }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+    patch:
+      tags: [Pedidos]
+      summary: Cambiar el estado de un pedido
+      description: |
+        Transiciones válidas: `pendiente → preparando → enviado → entregado`;
+        `pendiente | preparando → cancelado` (devuelve el stock). Permiso `pedidos:gestionar` (solo Inventario).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties: { estado: { $ref: '#/components/schemas/Estado' } }
+            example: { estado: preparando }
+      responses:
+        '200': { description: Pedido actualizado }
+        '400': { $ref: '#/components/responses/Validacion' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409':
+          description: Transición no permitida
+          content:
+            application/json:
+              example:
+                error:
+                  codigo: TRANSICION_INVALIDA
+                  mensaje: Un pedido "entregado" no puede pasar a "pendiente"
+                  detalles: { estadoActual: entregado, permitidos: [] }
+
+  /pedidos/{id}/cancelar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Pedidos]
+      summary: Cancelar un pedido (cliente)
+      description: Acción del cliente desde la Tienda; solo para pedidos `pendiente`. Devuelve el stock. Permiso `pedidos:cancelar`.
+      responses:
+        '200': { description: Pedido cancelado }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    Pagina: { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    Limite: { name: limite, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+
+  schemas:
+    Estado:
+      type: string
+      enum: [pendiente, preparando, enviado, entregado, cancelado]
+    Paginacion:
+      type: object
+      properties:
+        pagina: { type: integer, example: 1 }
+        limite: { type: integer, example: 20 }
+        total: { type: integer, example: 12 }
+        totalPaginas: { type: integer, example: 1 }
+    ProductoEntrada:
+      type: object
+      additionalProperties: false
+      required: [sku, nombre, categoria, precio, stock]
+      properties:
+        sku: { type: string, pattern: '^[A-Z0-9-]{3,30}$', example: GRA-ARROZ-10 }
+        nombre: { type: string, minLength: 2, maxLength: 100, example: Arroz selecto 10 lb }
+        descripcion: { type: string, maxLength: 500, default: '' }
+        categoria: { type: string, minLength: 2, maxLength: 50, example: Granos }
+        precio: { type: number, minimum: 0, example: 395 }
+        stock: { type: integer, minimum: 0, example: 40 }
+        activo: { type: boolean, default: true }
+    ProductoParcial:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        sku: { type: string }
+        nombre: { type: string }
+        descripcion: { type: string }
+        categoria: { type: string }
+        precio: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+        activo: { type: boolean }
+    Producto:
+      allOf:
+        - type: object
+          properties:
+            id: { type: integer, example: 1 }
+        - $ref: '#/components/schemas/ProductoEntrada'
+        - type: object
+          properties:
+            creadoEn: { type: string, format: date-time }
+            actualizadoEn: { type: string, format: date-time }
+    PedidoEntrada:
+      type: object
+      additionalProperties: false
+      required: [cliente, direccion, items]
+      properties:
+        cliente:
+          type: object
+          required: [nombre, telefono]
+          properties:
+            nombre: { type: string, minLength: 2, maxLength: 100 }
+            telefono: { type: string, description: 'Teléfono dominicano (809, 829 u 849)', example: 809-555-1234 }
+        direccion: { type: string, minLength: 5, maxLength: 200 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: object
+            required: [productoId, cantidad]
+            properties:
+              productoId: { type: integer, minimum: 1 }
+              cantidad: { type: integer, minimum: 1, maximum: 99 }
+    Pedido:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        cliente:
+          type: object
+          properties:
+            nombre: { type: string, example: Ana Pérez }
+            telefono: { type: string, example: 809-555-1234 }
+        direccion: { type: string }
+        estado: { $ref: '#/components/schemas/Estado' }
+        total: { type: number, example: 1000 }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              productoId: { type: integer }
+              sku: { type: string }
+              nombre: { type: string }
+              cantidad: { type: integer }
+              precioUnitario: { type: number }
+              subtotal: { type: number }
+        creadoEn: { type: string, format: date-time }
+        actualizadoEn: { type: string, format: date-time }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [codigo, mensaje]
+          properties:
+            codigo: { type: string, example: VALIDACION }
+            mensaje: { type: string }
+            detalles: { description: Información adicional (lista de campos inválidos, stock disponible, etc.) }
+
+  responses:
+    Validacion:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              codigo: VALIDACION
+              mensaje: La solicitud contiene datos inválidos
+              detalles: [{ campo: precio, mensaje: 'Demasiado pequeño: se esperaba que el número fuera >=0' }]
+    NoAutenticado:
+      description: Falta la API key o no es válida
+      content:
+        application/json:
+          example: { error: { codigo: NO_AUTENTICADO, mensaje: Falta la cabecera X-API-Key } }
+    SinPermiso:
+      description: La aplicación no tiene permiso para esta operación
+      content:
+        application/json:
+          example: { error: { codigo: SIN_PERMISO, mensaje: 'La aplicación "tienda" no tiene el permiso "productos:escribir"' } }
+    NoEncontrado:
+      description: El recurso no existe
+      content:
+        application/json:
+          example: { error: { codigo: NO_ENCONTRADO, mensaje: El producto con id 99 no existe } }
+    Conflicto:
+      description: Conflicto con el estado actual (SKU duplicado, producto con pedidos, transición inválida)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
