@@ -40,6 +40,35 @@ security:
   - ApiKey: []
 
 paths:
+  /eventos:
+    get:
+      summary: Mensajes dirigidos a la aplicación (mensajería simulada)
+      description: Devuelve los últimos mensajes cuyo destino es la aplicación dueña de la API key.
+      parameters:
+        - name: desde
+          in: query
+          required: false
+          description: id del último mensaje recibido; solo se devuelven los posteriores.
+          schema: { type: string }
+      responses:
+        '200': { description: 'Lista de mensajes en { datos }' }
+        '401': { description: Falta la API key o no es válida }
+  /eventos/flujo:
+    get:
+      summary: Los mismos mensajes empujados en vivo (Server-Sent Events)
+      description: Conexión abierta. Se prueba desde las apps o con curl -N; Swagger UI no muestra flujos.
+      parameters:
+        - name: desde
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Flujo text/event-stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { description: Falta la API key o no es válida }
   /salud:
     get:
       tags: [Salud]

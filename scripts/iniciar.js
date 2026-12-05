@@ -12,6 +12,7 @@ function servirApp(nombre, puerto) {
       `window.CONFIG = ${JSON.stringify({ urlApi: `${config.urlApi}/api/v1`, apiKey: config.claves[nombre] })};`,
     );
   });
+  app.use('/comun', express.static(fileURLToPath(new URL('../apps/comun/', import.meta.url))));
   app.use(express.static(fileURLToPath(new URL(`../apps/${nombre}/`, import.meta.url))));
   return new Promise((resolve) => {
     const servidor = app.listen(puerto, () => {

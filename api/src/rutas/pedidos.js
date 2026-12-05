@@ -15,6 +15,8 @@ export const TRANSICIONES = {
   cancelado: [],
 };
 
+const STOCK_BAJO = 5;
+
 const esquemaCrear = z
   .object({
     cliente: z
@@ -44,7 +46,7 @@ const esquemaListado = z.object({
   ...esquemaPaginacion,
 });
 
-export function rutasPedidos(db) {
+export function rutasPedidos(db, broker) {
   const r = Router();
   const buscarPedido = db.prepare('SELECT * FROM pedidos WHERE id = ?');
   const buscarProducto = db.prepare('SELECT * FROM productos WHERE id = ?');
@@ -84,6 +86,21 @@ export function rutasPedidos(db) {
     const fila = buscarPedido.get(id);
     if (!fila) throw noEncontrado('El pedido', id);
     return fila;
+  };
+
+  // Avisa a la OTRA aplicación de que un pedido cambió. Se llama después del COMMIT.
+  const notificarCambio = (pedido, origen) => {
+    const cancelado = pedido.estado === 'cancelado';
+    broker.publicar({
+      tipo: cancelado ? 'pedido.cancelado' : 'pedido.estado_cambiado',
+      origen,
+      destino: origen === 'tienda' ? 'inventario' : 'tienda',
+      mensaje: cancelado
+        ? `Pedido #${pedido.id} cancelado; el stock volvió al inventario`
+        : `Pedido #${pedido.id} ahora está "${pedido.estado}"`,
+      datos: { pedidoId: pedido.id, estado: pedido.estado },
+    });
+    return pedido;
   };
 
   // Cambia el estado validando la transición; si se cancela, devuelve el stock al inventario.
@@ -171,6 +188,25 @@ export function rutasPedidos(db) {
       return aPedido(buscarPedido.get(pedidoId));
     });
 
+    broker.publicar({
+      tipo: 'pedido.creado',
+      origen: req.cliente.app,
+      destino: 'inventario',
+      mensaje: `Nuevo pedido #${pedido.id} de ${pedido.cliente.nombre} por RD$ ${pedido.total.toFixed(2)}`,
+      datos: { pedidoId: pedido.id, total: pedido.total },
+    });
+    for (const { productoId, nombre } of pedido.items) {
+      const { stock } = buscarProducto.get(productoId);
+      if (stock > STOCK_BAJO) continue;
+      broker.publicar({
+        tipo: stock === 0 ? 'stock.agotado' : 'stock.bajo',
+        origen: 'api',
+        destino: 'inventario',
+        mensaje: stock === 0 ? `${nombre} se agotó` : `Quedan solo ${stock} de ${nombre}`,
+        datos: { productoId, stock },
+      });
+    }
+
     res.status(201).location(`/api/v1/pedidos/${pedido.id}`).json({ datos: pedido });
   });
 
@@ -178,7 +214,7 @@ export function rutasPedidos(db) {
   r.patch('/:id', requierePermiso('pedidos:gestionar'), (req, res) => {
     const { id } = validar(esquemaId, req.params);
     const { estado } = validar(esquemaEstado, req.body);
-    res.json({ datos: transicionar(id, estado) });
+    res.json({ datos: notificarCambio(transicionar(id, estado), req.cliente.app) });
   });
 
   // POST /pedidos/:id/cancelar — acción del cliente; solo mientras el pedido está pendiente.
@@ -193,7 +229,7 @@ export function rutasPedidos(db) {
         { estadoActual: pedido.estado, permitidos: [] },
       );
     }
-    res.json({ datos: transicionar(id, 'cancelado') });
+    res.json({ datos: notificarCambio(transicionar(id, 'cancelado'), req.cliente.app) });
   });
 
   return r;

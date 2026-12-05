@@ -188,11 +188,6 @@ $('#btn-cancelar').addEventListener('click', () => $('#dialogo-producto').close(
 async function cargarPedidos() {
   const { datos } = await api('/pedidos?limite=50');
   const ids = new Set(datos.map((p) => p.id));
-  if (estado.pedidosVistos) {
-    for (const p of datos) {
-      if (!estado.pedidosVistos.has(p.id)) aviso(`🛒 Nuevo pedido #${p.id} de ${p.cliente.nombre} — ${dinero(p.total)}`);
-    }
-  }
   estado.nuevos = estado.pedidosVistos ? new Set(datos.filter((p) => !estado.pedidosVistos.has(p.id)).map((p) => p.id)) : new Set();
   estado.pedidosVistos = ids;
   estado.pedidos = datos;
@@ -262,6 +257,14 @@ async function sincronizar() {
     $('#texto-conexion').textContent = err instanceof ErrorApi ? err.message : 'API no disponible';
   }
 }
+
+// Mensajes que llegan de la Tienda (y alertas de stock): se avisa y se refresca al instante.
+iniciarAlertas({
+  alRecibir: (e) => {
+    aviso(`🔔 ${e.mensaje}`, e.tipo.startsWith('stock.') ? 'error' : '');
+    sincronizar();
+  },
+});
 
 sincronizar();
 setInterval(sincronizar, INTERVALO_MS);

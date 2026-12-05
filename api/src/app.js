@@ -7,10 +7,11 @@ import { crearAutenticacion } from './autenticacion.js';
 import { manejadorErrores, rutaNoEncontrada } from './errores.js';
 import { rutasCategorias, rutasProductos } from './rutas/productos.js';
 import { rutasPedidos } from './rutas/pedidos.js';
+import { crearBroker, rutasEventos } from './eventos.js';
 
 const especificacion = parse(readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8'));
 
-export function crearApp({ db, claves, origenes = [] }) {
+export function crearApp({ db, claves, origenes = [], broker = crearBroker() }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(cors({ origin: origenes, exposedHeaders: ['Location'] }));
@@ -33,9 +34,10 @@ export function crearApp({ db, claves, origenes = [] }) {
 
   // Protegidas: requieren X-API-Key de una de las dos aplicaciones
   const autenticar = crearAutenticacion(claves);
-  app.use('/api/v1/productos', autenticar, rutasProductos(db));
+  app.use('/api/v1/productos', autenticar, rutasProductos(db, broker));
   app.use('/api/v1/categorias', autenticar, rutasCategorias(db));
-  app.use('/api/v1/pedidos', autenticar, rutasPedidos(db));
+  app.use('/api/v1/pedidos', autenticar, rutasPedidos(db, broker));
+  app.use('/api/v1/eventos', autenticar, rutasEventos(broker));
 
   app.use(rutaNoEncontrada);
   app.use(manejadorErrores);

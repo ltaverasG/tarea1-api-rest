@@ -1,0 +1,19 @@
+.mensajeria { position: fixed; right: 20px; bottom: 48px; z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 14px; }
+.msj-campana { background: #1b2236; color: #fff; border: 2px solid #fff3; border-radius: 99px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px #0003; }
+.msj-globo { background: #d93a2b; border-radius: 99px; padding: 1px 7px; margin-left: 4px; font-size: 12px; }
+.msj-panel { width: min(360px, calc(100vw - 32px)); max-height: 65vh; display: flex; flex-direction: column; background: #fff; color: #1b2236; border: 1px solid #dde1e8; border-radius: 12px; box-shadow: 0 16px 40px #0003; overflow: hidden; }
+.msj-panel[hidden], .msj-globo[hidden], .msj-vacio[hidden] { display: none; }
+.msj-panel header, .msj-panel footer { padding: 10px 14px; display: flex; justify-content: space-between; gap: 10px; align-items: center; border-bottom: 1px solid #eceef2; }
+.msj-panel footer { border: 0; border-top: 1px solid #eceef2; }
+.msj-estado { font-size: 12px; color: #5b6773; text-align: right; }
+.mensajeria[data-conexion="ok"] .msj-estado { color: #1a7f4b; }
+.mensajeria[data-conexion="error"] .msj-estado { color: #c0392b; }
+.msj-lista { list-style: none; margin: 0; padding: 0; overflow: auto; }
+.msj-lista li { display: grid; gap: 2px; padding: 9px 14px; border-bottom: 1px solid #eceef2; border-left: 3px solid #0b6bcb; }
+.msj-lista li.urgente { border-left-color: #d48a00; }
+.msj-ruta { font: 12px ui-monospace, Consolas, monospace; color: #0b6bcb; }
+.msj-hora { font-size: 12px; color: #5b6773; }
+.msj-vacio { margin: 0; padding: 18px 14px; color: #5b6773; }
+.msj-pausa { background: #e3f0fc; color: #0b6bcb; border: 0; border-radius: 8px; padding: 7px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+/* Los avisos emergentes suben para no tapar el botón. */
+.avisos { bottom: 100px !important; }

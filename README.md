@@ -54,6 +54,20 @@ Otros comandos: `npm test` (pruebas), `npm run semilla` (reinicia los datos de e
 
 Cada aplicación se autentica con su propia clave en la cabecera `X-API-Key`. Las claves de desarrollo están en [`.env.example`](.env.example).
 
+## Mensajería simulada
+
+La API publica un mensaje después de cada cambio y lo empuja a la otra aplicación (Server-Sent Events). Cada app tiene un botón **🔔 Mensajes** y alertas emergentes. Con **Simular desconexión** los mensajes esperan en la cola y se entregan al reconectar.
+
+Es una simulación didáctica: el broker vive en memoria (`api/src/eventos.js`), guarda los últimos 100 mensajes y los pierde al reiniciar. Un sistema real usaría RabbitMQ o Kafka.
+
+| Mensaje | De → a |
+|---|---|
+| `pedido.creado` | Tienda → Inventario |
+| `pedido.estado_cambiado` | Inventario → Tienda |
+| `pedido.cancelado` | quien cancela → la otra app |
+| `stock.bajo` · `stock.agotado` | API → Inventario |
+| `producto.creado` · `producto.actualizado` · `producto.eliminado` · `producto.lote_creado` | Inventario → Tienda |
+
 ## Tecnologías
 
 Node.js 24 · Express 5 · SQLite (`node:sqlite`) · Zod 4 · OpenAPI 3 + Swagger UI · `node:test` + Supertest · HTML/CSS/JS sin frameworks · Puppeteer (capturas y PDF)

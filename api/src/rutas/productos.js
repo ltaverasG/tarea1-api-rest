@@ -55,7 +55,7 @@ export const aProducto = (f) => ({
   actualizadoEn: f.actualizado_en,
 });
 
-export function rutasProductos(db) {
+export function rutasProductos(db, broker) {
   const r = Router();
   const buscarPorId = db.prepare('SELECT * FROM productos WHERE id = ?');
   const buscarPorSku = db.prepare('SELECT id FROM productos WHERE sku = ?');
@@ -69,6 +69,15 @@ export function rutasProductos(db) {
     const fila = buscarPorId.get(id);
     if (!fila) throw noEncontrado('El producto', id);
     return fila;
+  };
+
+  // Avisa a la Tienda de un cambio en el catálogo.
+  const avisarTienda = (tipo, mensaje, datos) =>
+    broker.publicar({ tipo, origen: 'inventario', destino: 'tienda', mensaje, datos });
+  const avisarCambio = (p) => {
+    const detalle = p.activo ? `${p.stock} en stock a RD$ ${p.precio.toFixed(2)}` : 'ya no está a la venta';
+    avisarTienda('producto.actualizado', `${p.nombre}: ${detalle}`, { productoId: p.id });
+    return p;
   };
 
   const exigirSkuLibre = (sku, idPropio) => {
@@ -148,6 +157,7 @@ export function rutasProductos(db) {
       throw new ErrorApi(400, 'VALIDACION', 'El lote no se guardó: hay productos con errores', detalles);
     }
     const creados = transaccion(db, () => validos.map(crear));
+    avisarTienda('producto.lote_creado', `${creados.length} productos nuevos en el catálogo`, { ids: creados.map((p) => p.id) });
     res.status(201).json({ datos: creados, total: creados.length });
   });
 
@@ -165,6 +175,9 @@ export function rutasProductos(db) {
         }
       }
     });
+    if (resultado.eliminados.length) {
+      avisarTienda('producto.eliminado', `${resultado.eliminados.length} productos retirados del catálogo`, { ids: resultado.eliminados });
+    }
     res.json({ datos: resultado });
   });
 
@@ -177,6 +190,7 @@ export function rutasProductos(db) {
     const datos = validar(esquemaCrear, req.body);
     exigirSkuLibre(datos.sku);
     const producto = crear(datos);
+    avisarTienda('producto.creado', `Nuevo en el catálogo: ${producto.nombre}`, { productoId: producto.id });
     res.status(201).location(`/api/v1/productos/${producto.id}`).json({ datos: producto });
   });
 
@@ -185,7 +199,7 @@ export function rutasProductos(db) {
     const datos = validar(esquemaReemplazar, req.body);
     obtener(id);
     exigirSkuLibre(datos.sku, id);
-    res.json({ datos: guardar(id, datos) });
+    res.json({ datos: avisarCambio(guardar(id, datos)) });
   });
 
   r.patch('/:id', requierePermiso('productos:escribir'), (req, res) => {
@@ -193,12 +207,12 @@ export function rutasProductos(db) {
     const datos = validar(esquemaActualizar, req.body);
     obtener(id);
     if (datos.sku) exigirSkuLibre(datos.sku, id);
-    res.json({ datos: guardar(id, datos) });
+    res.json({ datos: avisarCambio(guardar(id, datos)) });
   });
 
   r.delete('/:id', requierePermiso('productos:escribir'), (req, res) => {
     const { id } = validar(esquemaId, req.params);
-    obtener(id);
+    const { nombre } = obtener(id);
     if (tienePedidos.get(id)) {
       throw new ErrorApi(
         409,
@@ -207,6 +221,7 @@ export function rutasProductos(db) {
       );
     }
     eliminar.run(id);
+    avisarTienda('producto.eliminado', `${nombre} fue retirado del catálogo`, { ids: [id] });
     res.status(204).end();
   });
 

@@ -252,5 +252,14 @@ async function sincronizar() {
   }
 }
 
+// Mensajes que llegan del Inventario. De los pedidos, solo interesan los de este cliente.
+iniciarAlertas({
+  interesa: (e) => !e.tipo.startsWith('pedido.') || estado.misPedidos.includes(e.datos.pedidoId),
+  alRecibir: (e) => {
+    aviso(`🔔 ${e.mensaje}`);
+    sincronizar();
+  },
+});
+
 sincronizar();
 setInterval(sincronizar, INTERVALO_MS);
